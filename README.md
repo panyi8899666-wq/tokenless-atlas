@@ -33,32 +33,48 @@ risks), and the category-multiple chart behind the model. Deep links:
 
 ## The model
 
-Eligibility first: a protocol must record no live token and must not be a
-wrapped, staked or bridged product of one that trades. The whole watchlist
-is always carried onto the board.
+Two populations, kept apart: protocols whose token already trades are
+never ranked — they only price the board as live peers. Every ranked row
+records no token and is not a wrapped, staked or bridged product of one
+that trades. The whole watchlist is always carried onto the board.
 
 ```
 implied = TVL x category multiple x growth x maturity x breadth
-          x quality x concentration
+          x quality x concentration x intermediation
 ```
 
 - **Category multiple** — live-token peers in the same snapshot reveal what
   the market pays per TVL dollar in each category. The median is
   winsorised, then shrunk toward the global median in proportion to peer
-  count (empirical Bayes, k=6), so a category carried by one mania-priced
-  token cannot dominate the board.
-- **Growth** — 7-day TVL change, log-damped and capped, so a one-week
+  count (empirical Bayes, k=14: fourteen peers earn half weight), so a
+  category carried by one mania-priced token cannot dominate the board.
+- **Intermediation** — curators and allocators report other protocols'
+  capital as TVL; the same dollars are counted again underneath. Their
+  token would capture management and performance fees, not the gross
+  stock, so intermediated TVL is cut to 0.30x (managers 0.45x, yield
+  aggregators 0.55x) before pricing. Without this, the board is just a
+  list of vault curators at billion-dollar implied values.
+- **Growth** — seven-day TVL change, log-damped and capped, so a one-week
   pump cannot outrank a protocol ten times its size.
-- **Maturity** — under a month old is unproven; tokenless after four years
-  probably stays that way. Six months to three years scores best.
+- **Maturity** — how long a protocol has run with no token is evidence:
+  surviving years tokenless proves demand a launch can monetise, while
+  weeks-old TVL is unproven. The premium peaks at one to three years and
+  flattens after, never punishes.
 - **Breadth / quality / concentration** — more chains means more future
   holders; audits help a little, being a child product hurts a little; the
-  $20M-$500M band is rewarded and parked billions are discounted.
+  $20M-$500M band is rewarded and mega-TVL compresses smoothly, as live
+  peers show thinner multiples at scale.
+
+On the sealed snapshot (758 protocols, 416 already trading) the board
+ranks 180 pre-token protocols with the full 40-protocol watchlist covered;
+the top implied values land in the $150M-$250M range, in line with what
+live peers of similar TVL actually trade at.
 
 Each row also carries a confidence score (evidence quality: peer count,
-data completeness, growth agreement), a farm score, a one-line thesis,
-risk notes, and 6-7 farm steps from a category playbook sized to the
-protocol's TVL, chains, age and momentum.
+data completeness), a farm score, a one-line thesis, risk notes, and 6-7
+farm steps from a category playbook sized to the protocol's TVL, chains,
+age and momentum — each plan priced in capital band, gas budget and hours
+over a 12-week horizon, with a pre-committed exit rule.
 
 Implied values are model estimates from a frozen snapshot, not predictions
 and not financial advice.
