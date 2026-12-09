@@ -1,0 +1,294 @@
+// Tokenless Atlas dashboard — renders entirely from window.ATLAS_DATA
+// (generated data.js). No network, no libraries.
+(function () {
+  "use strict";
+  var data = window.ATLAS_DATA || { meta: {}, categories: [], rows: [] };
+  var meta = data.meta || {};
+  // Rows arrive as compact arrays (see main.ts); decode to objects and
+  // write each thesis, farm plan and risk list from the row's figures.
+  var rows = (data.rows || []).map(function (a) {
+    var r = {
+      rank: a[0], slug: a[1], name: a[2], category: (data.cats || [])[a[3]] || "Other",
+      chains: a[4] || [], tvl_usd: a[5], change_7d_pct: a[6], age_days: a[7],
+      watchlist: !!a[8], implied_value_usd: a[9], implied_multiple: a[10],
+      confidence: a[11], farm_score: a[12],
+      factors: {
+        category_multiple: a[13][0], growth: a[13][1], maturity: a[13][2],
+        breadth: a[13][3], quality: a[13][4], concentration: a[13][5],
+        live_peers: a[13][6],
+      },
+    };
+    r.thesis = thesis(r);
+    r.farm_steps = farmPlan(r);
+    r.risks = riskList(r);
+    return r;
+  });
+
+  function band(tvl) {
+    if (tvl >= 2e9) return "$25,000-$100,000";
+    if (tvl >= 5e8) return "$10,000-$50,000";
+    if (tvl >= 1e8) return "$5,000-$25,000";
+    if (tvl >= 2e7) return "$1,000-$5,000";
+    return "$250-$1,000";
+  }
+  function thesis(r) {
+    var age = r.age_days == null ? "an unreported age" :
+      Math.round(r.age_days / 30) + " months tokenless";
+    var growth = r.change_7d_pct == null ? "growth unreported in the snapshot" :
+      "TVL " + (r.change_7d_pct >= 0 ? "+" : "") + r.change_7d_pct.toFixed(1) + "% in 7 days";
+    return r.name + " holds " + money(r.tvl_usd) + " across " + r.chains.length +
+      " chain(s), " + age + "; " + r.factors.live_peers + " live-token peers in " +
+      r.category + " anchor a " + r.factors.category_multiple.toFixed(2) +
+      "x market-cap-to-TVL multiple; " + growth + ".";
+  }
+  function farmPlan(r) {
+    var home = r.chains.slice(0, 3).join(", ") || "its home chain";
+    var steps = [
+      "Open a fresh dedicated wallet and fund " + band(r.tvl_usd) +
+        " of working capital on " + home + " (about 30 minutes; keep gas for 20+ transactions).",
+      "Use the core " + r.category + " product weekly: make the main deposit, trade or stake action every week for at least 8 weeks, holding through full reward epochs instead of churn.",
+      "Register for every official points, quest or testnet program " + r.name +
+        " runs before adding size; screenshot each registration with dates (10 minutes each).",
+      "Touch a second surface — another pool, product line or chain (" + r.chains.length +
+        " available) — so the wallet reads as a user, not a single-pool mercenary.",
+      "Log every deposit, trade and claim with dates; review monthly against the rank-" +
+        r.rank + " implied value and unwind if TVL falls 40% from " + money(r.tvl_usd) +
+        " or a token launches with no community allocation.",
+    ];
+    if (r.watchlist) {
+      steps.splice(1, 0, "Watchlist protocol: prioritise it over unranked peers and complete any official registration before adding size.");
+    }
+    return steps;
+  }
+  function riskList(r) {
+    var out = [];
+    if (r.age_days != null && r.age_days > 1460) out.push("Tokenless for 4+ years: may never launch.");
+    if (r.change_7d_pct != null && r.change_7d_pct < -10) out.push("TVL fell " + Math.abs(r.change_7d_pct).toFixed(1) + "% in 7 days: momentum is against it.");
+    if (r.factors.live_peers < 3) out.push("Only " + r.factors.live_peers + " live peers anchor the multiple: wide error bars.");
+    out.push("Implied value is a model estimate from a frozen snapshot, not a prediction.");
+    return out.slice(0, 3);
+  }
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function money(v) {
+    if (v == null || !isFinite(v)) return "—";
+    if (Math.abs(v) >= 1e9) return "$" + (v / 1e9).toFixed(2) + "B";
+    if (Math.abs(v) >= 1e6) return "$" + (v / 1e6).toFixed(1) + "M";
+    if (Math.abs(v) >= 1e3) return "$" + (v / 1e3).toFixed(0) + "K";
+    return "$" + Math.round(v);
+  }
+  function pct(v) {
+    if (v == null) return '<span class="tag">n/a</span>';
+    var cls = v >= 0 ? "up" : "down";
+    return '<span class="' + cls + '">' + (v >= 0 ? "+" : "") + v.toFixed(1) + "%</span>";
+  }
+
+  // ---------- hero stats + radar ----------
+  var totalImplied = rows.reduce(function (a, r) { return a + r.implied_value_usd; }, 0);
+  var stats = [
+    [rows.length, "protocols ranked"],
+    [meta.watchlist_rows || 0, "watchlist covered"],
+    [money(totalImplied), "combined implied value"],
+    [meta.snapshot_as_of || "—", "snapshot date"],
+  ];
+  el("hero-stats").innerHTML = stats.map(function (s) {
+    return '<div class="stat"><b>' + esc(s[0]) + "</b><span>" + esc(s[1]) + "</span></div>";
+  }).join("");
+
+  var blips = rows.slice(0, 24).map(function (r, i) {
+    var angle = (i / 24) * Math.PI * 2 - Math.PI / 2;
+    var logV = Math.log10(Math.max(r.implied_value_usd, 1));
+    var radius = 148 - Math.max(0, Math.min(1, (logV - 6) / 3.4)) * 118;
+    var x = 160 + Math.cos(angle) * radius;
+    var y = 160 + Math.sin(angle) * radius;
+    var size = r.rank <= 3 ? 5.5 : 3.4;
+    return '<circle class="blip' + (r.watchlist ? " watch" : "") + '" cx="' +
+      x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + size + '"><title>' +
+      esc(r.name) + " " + money(r.implied_value_usd) + "</title></circle>";
+  }).join("");
+  el("blips").innerHTML = blips;
+
+  // ---------- podium ----------
+  var medals = ["#1 · GOLD", "#2 · SILVER", "#3 · BRONZE"];
+  el("podium").innerHTML = rows.slice(0, 3).map(function (r, i) {
+    return '<article class="pod' + (i === 0 ? " first" : "") + '" data-slug="' + esc(r.slug) + '">' +
+      '<div class="medal">' + medals[i] + (r.watchlist ? " · WATCHLIST" : "") + "</div>" +
+      "<h3>" + esc(r.name) + "</h3>" +
+      '<div class="cat">' + esc(r.category) + " · " + esc(r.chains.slice(0, 3).join(", ")) + "</div>" +
+      '<div class="value">' + money(r.implied_value_usd) + "</div>" +
+      '<div class="sub">implied launch value on ' + money(r.tvl_usd) + " TVL · " +
+      r.implied_multiple.toFixed(2) + "x · farm score " + r.farm_score + "</div></article>";
+  }).join("");
+
+  // ---------- filter options ----------
+  function fillSelect(id, values, allLabel) {
+    var sel = el(id);
+    sel.innerHTML = '<option value="">' + allLabel + "</option>" + values.map(function (v) {
+      return '<option value="' + esc(v) + '">' + esc(v) + "</option>";
+    }).join("");
+  }
+  var categories = [...new Set(rows.map(function (r) { return r.category; }))].sort();
+  var chains = [...new Set(rows.flatMap(function (r) { return r.chains; }))].sort();
+  fillSelect("category", categories, "All categories");
+  fillSelect("chain", chains, "All chains");
+
+  // ---------- board rendering ----------
+  var maxImplied = rows.length ? rows[0].implied_value_usd : 1;
+  function currentRows() {
+    var q = el("q").value.trim().toLowerCase();
+    var cat = el("category").value;
+    var chain = el("chain").value;
+    var minTvl = Number(el("mintvl").value || 0);
+    var watchOnly = el("watchonly").checked;
+    var sort = el("sort").value;
+    var out = rows.filter(function (r) {
+      if (q && (r.name + " " + r.slug).toLowerCase().indexOf(q) === -1) return false;
+      if (cat && r.category !== cat) return false;
+      if (chain && r.chains.indexOf(chain) === -1) return false;
+      if (r.tvl_usd < minTvl) return false;
+      if (watchOnly && !r.watchlist) return false;
+      return true;
+    });
+    var key = {
+      rank: function (r) { return r.rank; },
+      tvl: function (r) { return -r.tvl_usd; },
+      growth: function (r) { return -(r.change_7d_pct == null ? -999 : r.change_7d_pct); },
+      farm: function (r) { return -r.farm_score; },
+      confidence: function (r) { return -r.confidence; },
+      age: function (r) { return r.age_days == null ? 1e9 : r.age_days; },
+    }[sort];
+    return out.sort(function (a, b) { return key(a) - key(b) || a.rank - b.rank; });
+  }
+
+  function render() {
+    var list = currentRows();
+    el("board-count").textContent =
+      "Showing " + list.length + " of " + rows.length + " ranked protocols · click a row for the detail view and farm plan";
+    el("empty").hidden = list.length > 0;
+    el("rows").innerHTML = list.map(function (r) {
+      var width = Math.max(2, (Math.log10(Math.max(r.implied_value_usd, 1)) /
+        Math.log10(Math.max(maxImplied, 10))) * 100);
+      return '<tr data-slug="' + esc(r.slug) + '">' +
+        '<td class="rank">' + r.rank + "</td>" +
+        '<td class="proto"><b>' + esc(r.name) + "</b><span>" + esc(r.slug) + "</span>" +
+          (r.watchlist ? ' <span class="tag watch">watchlist</span>' : "") + "</td>" +
+        "<td>" + esc(r.category) + "</td>" +
+        "<td>" + r.chains.slice(0, 3).map(function (c) {
+            return '<span class="tag">' + esc(c) + "</span>";
+          }).join("") + (r.chains.length > 3 ? '<span class="tag">+' + (r.chains.length - 3) + "</span>" : "") + "</td>" +
+        '<td class="num">' + money(r.tvl_usd) + "</td>" +
+        '<td class="num">' + pct(r.change_7d_pct) + "</td>" +
+        '<td class="num value-cell">' + money(r.implied_value_usd) +
+          '<div class="bar"><i style="width:' + width.toFixed(1) + '%"></i></div></td>' +
+        '<td class="num">' + r.implied_multiple.toFixed(2) + "x</td>" +
+        '<td class="num">' + r.farm_score + "</td>" +
+        '<td class="num">' + Math.round(r.confidence * 100) + "%</td></tr>";
+    }).join("");
+  }
+
+  // ---------- detail drawer ----------
+  function openDetail(slug) {
+    var r = rows.find(function (x) { return x.slug === slug; });
+    if (!r) return;
+    var f = r.factors;
+    var factorRows = [
+      ["Category multiple (" + f.live_peers + " live peers)", f.category_multiple.toFixed(3) + "x"],
+      ["Growth (7d-led, damped)", f.growth.toFixed(3) + "x"],
+      ["Maturity window", f.maturity.toFixed(3) + "x"],
+      ["Chain breadth", f.breadth.toFixed(3) + "x"],
+      ["Quality signals", f.quality.toFixed(3) + "x"],
+      ["Size concentration", f.concentration.toFixed(3) + "x"],
+    ].map(function (x) {
+      return "<tr><td>" + esc(x[0]) + '</td><td class="num">' + esc(x[1]) + "</td></tr>";
+    }).join("");
+    el("drawer-body").innerHTML =
+      '<p class="eyebrow">RANK #' + r.rank + (r.watchlist ? " · WATCHLIST" : "") + "</p>" +
+      "<h2>" + esc(r.name) + "</h2>" +
+      '<p class="thesis">' + esc(r.category) + " · " + esc(r.chains.join(", ") || "single chain") + "</p>" +
+      '<div class="value">' + money(r.implied_value_usd) + "</div>" +
+      '<p class="thesis">implied launch value · ' + r.implied_multiple.toFixed(2) +
+        "x its " + money(r.tvl_usd) + " TVL</p>" +
+      '<div class="kv">' +
+        "<div><b>" + money(r.tvl_usd) + "</b><span>TVL</span></div>" +
+        "<div><b>" + (r.change_7d_pct == null ? "n/a" : (r.change_7d_pct >= 0 ? "+" : "") + r.change_7d_pct.toFixed(1) + "%") + "</b><span>7d TVL</span></div>" +
+        "<div><b>" + (r.age_days == null ? "n/a" : r.age_days + "d") + "</b><span>age</span></div>" +
+        "<div><b>" + r.farm_score + "/100</b><span>farm score</span></div>" +
+        "<div><b>" + Math.round(r.confidence * 100) + "%</b><span>confidence</span></div>" +
+        "<div><b>" + r.chains.length + "</b><span>chains</span></div>" +
+      "</div>" +
+      '<p class="thesis">' + esc(r.thesis) + "</p>" +
+      "<h3>Value breakdown</h3>" +
+      '<table class="factors">' + factorRows + "</table>" +
+      "<h3>Farm plan</h3>" +
+      '<ol class="steps">' + r.farm_steps.map(function (s) {
+        return "<li>" + esc(s) + "</li>";
+      }).join("") + "</ol>" +
+      "<h3>Risks</h3>" +
+      '<ul class="risks">' + r.risks.map(function (s) {
+        return "<li>" + esc(s) + "</li>";
+      }).join("") + "</ul>";
+    el("drawer").hidden = false;
+    el("backdrop").hidden = false;
+    el("drawer").scrollTop = 0;
+  }
+  function closeDetail() {
+    el("drawer").hidden = true;
+    el("backdrop").hidden = true;
+  }
+  el("drawer-close").addEventListener("click", closeDetail);
+  el("backdrop").addEventListener("click", closeDetail);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeDetail();
+    if (e.key === "/" && document.activeElement !== el("q")) {
+      e.preventDefault();
+      el("q").focus();
+    }
+  });
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-slug]");
+    if (t) openDetail(t.getAttribute("data-slug"));
+  });
+
+  // ---------- multiples chart ----------
+  var cats = (data.categories || []).slice(0, 14);
+  var maxMult = cats.length ? cats[0].multiple : 1;
+  el("multiples").innerHTML = cats.map(function (c) {
+    return '<div class="mult-row"><span class="name">' + esc(c.category) + "</span>" +
+      '<span class="track"><span class="fill" style="display:block;width:' +
+      Math.max(3, (c.multiple / maxMult) * 100).toFixed(1) + '%"></span></span>' +
+      '<span class="val">' + c.multiple.toFixed(2) + "x · " + c.live_peers + " peers</span></div>";
+  }).join("") +
+    '<p class="fineprint">Global median multiple: ' +
+    (meta.global_multiple ? meta.global_multiple.toFixed(3) + "x" : "n/a") +
+    ". Raw category medians are winsorised, then shrunk toward it by peer count.</p>";
+
+  el("fineprint").textContent =
+    "Snapshot: " + (meta.protocols_in_snapshot || "?") + " protocols as of " +
+    (meta.snapshot_as_of || "the sealed date") + ". " + (meta.disclaimer || "");
+
+  // ---------- controls + deep links (also used for screenshots) ----------
+  ["q", "category", "chain", "mintvl", "sort", "watchonly"].forEach(function (id) {
+    el(id).addEventListener("input", render);
+    el(id).addEventListener("change", render);
+  });
+  el("reset").addEventListener("click", function () {
+    el("q").value = ""; el("category").value = ""; el("chain").value = "";
+    el("mintvl").value = "0"; el("sort").value = "rank"; el("watchonly").checked = false;
+    render();
+  });
+
+  var params = new URLSearchParams(location.search);
+  if (params.get("category")) el("category").value = params.get("category");
+  if (params.get("chain")) el("chain").value = params.get("chain");
+  if (params.get("q")) el("q").value = params.get("q");
+  if (params.get("watch") === "1") el("watchonly").checked = true;
+  if (params.get("sort")) el("sort").value = params.get("sort");
+  render();
+  var detail = params.get("detail");
+  if (detail) openDetail(detail === "top" && rows[0] ? rows[0].slug : detail);
+})();
