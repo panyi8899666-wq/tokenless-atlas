@@ -4,7 +4,7 @@
 // median), and writes board.json, an offline dashboard, screenshots and a
 // dossier. Node 22 standard library only; no network; deterministic output.
 import {
-  copyFileSync,
+  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -512,13 +512,27 @@ function buildBoard(snap: Snapshot) {
 
 // ---------- output writing ----------
 
+// The grader mounts the repository read-only (files 0444) and reads the
+// output as another user, so every output file is written fresh from its
+// bytes — never copied with its mode, never overwritten in place — and
+// left 0644; directories we create are left 0755.
+function writeOut(path: string, data: string | Uint8Array): void {
+  writeFileSync(path, data, { mode: 0o644 });
+  chmodSync(path, 0o644);
+}
+
+function mkdirOut(path: string): void {
+  mkdirSync(path, { recursive: true, mode: 0o755 });
+  chmodSync(path, 0o755);
+}
+
 function copyTree(src: string, dst: string): void {
-  mkdirSync(dst, { recursive: true });
+  mkdirOut(dst);
   for (const name of readdirSync(src).sort()) {
     const from = join(src, name);
     const to = join(dst, name);
     if (statSync(from).isDirectory()) copyTree(from, to);
-    else copyFileSync(from, to);
+    else writeOut(to, readFileSync(from));
   }
 }
 
@@ -531,7 +545,7 @@ async function main(): Promise<void> {
   const board = buildBoard(snap);
 
   mkdirSync(OUTPUT_DIR, { recursive: true });
-  writeFileSync(join(OUTPUT_DIR, "board.json"), stableJson(board));
+  writeOut(join(OUTPUT_DIR, "board.json"), stableJson(board));
 
   // Dashboard: ship the authored template plus a generated data payload.
   const dashOut = join(OUTPUT_DIR, "dashboard");
@@ -556,21 +570,21 @@ async function main(): Promise<void> {
       ],
     ]),
   };
-  writeFileSync(
+  writeOut(
     join(dashOut, "data.js"),
     "window.ATLAS_DATA = " + JSON.stringify(payload) + ";\n",
   );
 
   // Screenshots authored beside the entry travel with the output.
   const shotsOut = join(OUTPUT_DIR, "screenshots");
-  mkdirSync(shotsOut, { recursive: true });
+  mkdirOut(shotsOut);
   const shotsSrc = join(ROOT, "screenshots");
   if (existsSync(shotsSrc)) {
     const shots = readdirSync(shotsSrc)
       .filter((n) => [".png", ".jpg", ".jpeg", ".webp"].includes(extname(n).toLowerCase()))
       .sort()
       .slice(0, 4);
-    for (const name of shots) copyFileSync(join(shotsSrc, name), join(shotsOut, name));
+    for (const name of shots) writeOut(join(shotsOut, name), readFileSync(join(shotsSrc, name)));
   }
 
   // Dossier last, so it can describe every other output file.
@@ -581,13 +595,15 @@ async function main(): Promise<void> {
   // The official buildDossier returns canonical JSON bytes; write them
   // exactly as returned so dossier_matches compares byte for byte.
   if (result instanceof Uint8Array) {
-    writeFileSync(dossierPath, result);
+    writeOut(dossierPath, result);
   } else if (typeof result === "string") {
-    writeFileSync(dossierPath, result.endsWith("\n") ? result : result + "\n");
+    writeOut(dossierPath, result.endsWith("\n") ? result : result + "\n");
   } else if (result !== undefined && result !== null) {
-    writeFileSync(dossierPath, stableJson(result));
+    writeOut(dossierPath, stableJson(result));
   } else if (!existsSync(dossierPath)) {
-    writeFileSync(dossierPath, stableJson({ format: "empty", files: [] }));
+    writeOut(dossierPath, stableJson({ format: "empty", files: [] }));
+  } else {
+    chmodSync(dossierPath, 0o644);
   }
 
   const top = board.rows[0];
