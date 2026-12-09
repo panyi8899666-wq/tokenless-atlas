@@ -109,14 +109,14 @@
       <p>Inspectable, deterministic, snapshot-only</p>
     </div>
     <ol class="method">
-      <li><strong>Eligibility first.</strong> A protocol must record no live token and must not be a wrapped, staked or bridged product of one that trades. The full watchlist is always carried.</li>
-      <li><strong>Category multiple.</strong> Live-token peers in the snapshot reveal market cap per TVL dollar per category. The median is winsorised, then shrunk toward the global median in proportion to peer count, so one mania-priced token cannot carry a category.</li>
-      <li><strong>Growth, damped.</strong> 7-day TVL change is log-damped and capped, so a one-week pump cannot outrank a protocol ten times its size.</li>
-      <li><strong>Maturity window.</strong> Under a month old is unproven; tokenless after four years probably stays that way. Six months to three years scores best.</li>
-      <li><strong>Distribution and quality.</strong> More chains means more future holders; audits and a real product description add a little; being a child product subtracts a little.</li>
-      <li><strong>Size sanity.</strong> The $20M-$500M band is rewarded; parked, mercenary billions are discounted.</li>
+      <li><strong>Two populations, kept apart.</strong> Protocols whose token already trades are never ranked — they only price the board as live peers. Every ranked row records no token and is not a wrapped, staked or bridged product of one that trades. The full watchlist is always carried.</li>
+      <li><strong>Category multiple.</strong> Live-token peers in the snapshot reveal market cap per TVL dollar per category. The median is winsorised, then shrunk toward the global median in proportion to peer count (fourteen peers earn half weight), so one mania-priced token cannot carry a category.</li>
+      <li><strong>Intermediation cut.</strong> Curators and allocators report other protocols' capital as TVL — the same dollars counted again underneath. Their token would capture fees, not the gross stock, so intermediated TVL is cut to 0.30x (managers 0.45x) before pricing. That is why a $2.8B curator does not outrank every real protocol.</li>
+      <li><strong>Growth, damped.</strong> Seven-day TVL change is log-damped and capped, so a one-week pump cannot outrank a protocol ten times its size.</li>
+      <li><strong>Time running tokenless.</strong> Surviving years with no token proves demand a launch can monetise; weeks-old TVL is unproven. The premium peaks at one to three years and flattens after.</li>
+      <li><strong>Distribution, quality, size.</strong> More chains means more future holders; audits add a little; the $20M-$500M band is rewarded and mega-TVL compresses smoothly, as live peers show thinner multiples at scale.</li>
     </ol>
-    <p class="formula">implied = TVL x category multiple x growth x maturity x breadth x quality x concentration</p>
+    <p class="formula">implied = TVL x category multiple x growth x maturity x breadth x quality x concentration x intermediation</p>
     <p class="fineprint" id="fineprint"></p>
   </div>
 </section>

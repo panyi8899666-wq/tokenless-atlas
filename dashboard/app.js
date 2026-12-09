@@ -15,7 +15,7 @@
       factors: {
         category_multiple: a[13][0], growth: a[13][1], maturity: a[13][2],
         breadth: a[13][3], quality: a[13][4], concentration: a[13][5],
-        live_peers: a[13][6],
+        live_peers: a[13][6], intermediation: a[13][7] == null ? 1 : a[13][7],
       },
     };
     r.thesis = thesis(r);
@@ -31,32 +31,105 @@
     if (tvl >= 2e7) return "$1,000-$5,000";
     return "$250-$1,000";
   }
+  // Gas budget for a 12-week program: mainnet actions cost dollars,
+  // L2 and Solana actions cost cents.
+  function gas(chains) {
+    var cs = chains.map(function (c) { return c.toLowerCase(); });
+    if (cs.length && cs.every(function (c) { return c === "ethereum"; })) return "$150-$400";
+    return cs.indexOf("ethereum") >= 0 ? "$60-$200" : "$5-$30";
+  }
   function thesis(r) {
     var age = r.age_days == null ? "an unreported age" :
       Math.round(r.age_days / 30) + " months tokenless";
     var growth = r.change_7d_pct == null ? "growth unreported in the snapshot" :
       "TVL " + (r.change_7d_pct >= 0 ? "+" : "") + r.change_7d_pct.toFixed(1) + "% in 7 days";
+    var inter = r.factors.intermediation < 1 ?
+      "; its TVL is intermediated third-party capital, cut to " +
+        r.factors.intermediation.toFixed(2) + "x before pricing" : "";
     return r.name + " holds " + money(r.tvl_usd) + " across " + r.chains.length +
-      " chain(s), " + age + "; " + r.factors.live_peers + " live-token peers in " +
+      " chain(s), " + age + "; " + r.factors.live_peers + " live-token peer" +
+      (r.factors.live_peers === 1 ? "" : "s") + " in " +
       r.category + " anchor a " + r.factors.category_multiple.toFixed(2) +
-      "x market-cap-to-TVL multiple; " + growth + ".";
+      "x market-cap-to-TVL multiple; " + growth + inter + ".";
+  }
+  // Category playbooks: the concrete core action, its cadence, and the edge
+  // that separates a user from a mercenary. Each plan below prices the
+  // program in capital, gas and hours, over a 12-week horizon.
+  function playbook(category) {
+    var c = category.toLowerCase();
+    if (/curator|allocator|manager/.test(c)) return ["Deposit into its flagship vaults",
+      "place capital in the largest vaults on two chains and hold through full reward epochs; a curator token captures fees, so vault balance and duration are the signal",
+      "check vault APY and allocation changes every two weeks; leaving and returning resets duration"];
+    if (/prediction/.test(c)) return ["Trade markets, provide liquidity",
+      "trade a spread of liquid markets in modest size and rest limit orders on both sides so maker volume accrues; stay open across one major event resolution",
+      "two or three 20-minute sessions a week; active-week streaks beat one large bet"];
+    if (/dex|exchange|amm/.test(c)) return ["Provide liquidity and trade",
+      "seed two-sided liquidity in the deepest stable and blue-chip pairs, then route a weekly swap through the router so LP and trader activity both register",
+      "rebalance ranges weekly, claim fees monthly; concentrated ranges earn more per dollar but need active management"];
+    if (/lend|borrow|money market/.test(c)) return ["Supply, borrow, loop once",
+      "supply blue-chip collateral, borrow a stablecoin under 50% LTV and re-supply it, so both sides of the market record activity",
+      "check health factor twice a week; the borrow side carries points weight but liquidation risk caps the loop"];
+    if (/deriv|perp|option|future/.test(c)) return ["Trade small, trade often, stay hedged",
+      "open modest perpetual positions with tight stops, keep a delta-neutral leg where possible, and let maker orders rest so volume accrues without taker fees",
+      "several small sessions a week; volume tiers and maker share matter more than PnL"];
+    if (/restak|staking|yield|farm|collateral/.test(c)) return ["Stake early and stay through epochs",
+      "deposit into the flagship vault or restaking pool, delegate to an active operator if the design has one, and leave the position untouched across reward epochs",
+      "review operator performance monthly; churn between vaults resets loyalty clocks, duration is the multiplier"];
+    if (/rwa|real world|treasur/.test(c)) return ["Hold the yield-bearing asset",
+      "buy and hold the tokenised treasury or credit product, complete any KYC tier offered, and keep the position through a full yield cycle, reinvesting distributions",
+      "monthly check-ins only; RWA programs reward verified, sticky holders over mercenary deposits"];
+    if (/cdp|stablecoin|mint|wrapper/.test(c)) return ["Mint and use the stablecoin",
+      "open a collateralised position, mint the protocol stablecoin, and deploy it in a partner pool rather than selling it straight back",
+      "keep the collateral ratio comfortably above liquidation through a full market swing"];
+    if (/aggregat|router|intent/.test(c)) return ["Route everything through it",
+      "make it the default route for swaps and deposits you were doing anyway, across at least two chains, using limit or intent orders where offered",
+      "weekly genuine flow beats a single staged burst; consistent routing is the whole signal"];
+    if (/insur|cover/.test(c)) return ["Buy cover and underwrite",
+      "purchase a small cover policy on a position you hold and stake in the underwriting pool, so both sides of the market know your wallet",
+      "renew cover before expiry; lapsed policies break streaks"];
+    if (/nft|gaming|game|social/.test(c)) return ["Show up like a user, not a farmer",
+      "complete the product's core loop weekly, hold its flagship asset or pass, and keep an unbroken activity streak across seasons",
+      "short regular sessions; a 90-day streak outweighs one big spend"];
+    if (/launchpad|ido/.test(c)) return ["Participate in every sale",
+      "stake into the tier you can sustain, join each sale with a real allocation, and hold part of what you receive past listing day",
+      "never miss a sale window; participation count compounds"];
+    if (/bridge|cross/.test(c)) return ["Bridge real volume both ways",
+      "move a meaningful amount across in both directions on different weeks, varying route and asset so the history reads as usage, not a loop",
+      "one round trip every two to three weeks, timed with genuine portfolio moves"];
+    return ["Use the core product weekly",
+      "deposit into the flagship pool or vault, use the main action every week, and keep the position through at least one full reward epoch",
+      "steady weekly activity with size held, not churned; breadth of features touched beats depth in one pool"];
   }
   function farmPlan(r) {
+    var play = playbook(r.category);
     var home = r.chains.slice(0, 3).join(", ") || "its home chain";
+    var timing = r.change_7d_pct != null && r.change_7d_pct > 8 ?
+      "TVL is up " + r.change_7d_pct.toFixed(0) + "% in 7 days, so enter this week before the crowd reprices the queue" :
+      r.change_7d_pct != null && r.change_7d_pct < -10 ?
+      "TVL is down " + Math.abs(r.change_7d_pct).toFixed(0) + "% in 7 days, so stage entries over three weeks and keep dry powder" :
+      "7-day TVL is broadly stable, so size and duration matter more than entry timing";
     var steps = [
-      "Open a fresh dedicated wallet and fund " + band(r.tvl_usd) +
-        " of working capital on " + home + " (about 30 minutes; keep gas for 20+ transactions).",
-      "Use the core " + r.category + " product weekly: make the main deposit, trade or stake action every week for at least 8 weeks, holding through full reward epochs instead of churn.",
-      "Register for every official points, quest or testnet program " + r.name +
-        " runs before adding size; screenshot each registration with dates (10 minutes each).",
-      "Touch a second surface — another pool, product line or chain (" + r.chains.length +
-        " available) — so the wallet reads as a user, not a single-pool mercenary.",
-      "Log every deposit, trade and claim with dates; review monthly against the rank-" +
-        r.rank + " implied value and unwind if TVL falls 40% from " + money(r.tvl_usd) +
-        " or a token launches with no community allocation.",
+      "Week 0, about 30 minutes: open a fresh dedicated wallet, fund " + band(r.tvl_usd) +
+        " of working capital on " + home + ", and budget " + gas(r.chains) +
+        " of gas for roughly 30 transactions over 12 weeks.",
+      play[0] + " on " + r.name + ": " + play[1] + ". Size inside the " + band(r.tvl_usd) +
+        " band — visible against " + money(r.tvl_usd) + " TVL without dominating the pool — and hold at least 12 weeks.",
+      "Timing: " + timing + ". Split the entry into two or three tranches a week apart rather than one print.",
+      "Cadence, about 30 minutes a week: " + play[2] +
+        ". Log every deposit, trade and claim with dates; review monthly against the rank-" + r.rank + " implied value.",
+      "Breadth, one extra hour in week 2: touch a second surface of " + r.name +
+        (r.chains.length > 1 ?
+          " — it runs on " + r.chains.length + " chains, so split roughly " +
+            Math.round(100 / r.chains.length) + "% of size per chain" :
+          " — single-chain, so use two distinct pools") +
+        ", so the wallet reads as a user, not a single-pool mercenary.",
+      "Exit rule, pre-committed: unwind if TVL falls 40% from " + money(r.tvl_usd) +
+        ", if a token launches with no community allocation, or after two reward epochs with no program. " +
+        "Total cost if nothing launches: gas " + gas(r.chains) + " plus 12 weeks' opportunity cost on " + band(r.tvl_usd) + ".",
     ];
     if (r.watchlist) {
-      steps.splice(1, 0, "Watchlist protocol: prioritise it over unranked peers and complete any official registration before adding size.");
+      steps.splice(1, 0, r.name + " is on the watchlist at rank " + r.rank +
+        ": prioritise it over unranked peers and complete any official points, quest or testnet registration (about 10 minutes each) before adding size.");
     }
     return steps;
   }
@@ -91,8 +164,9 @@
   // ---------- hero stats + radar ----------
   var totalImplied = rows.reduce(function (a, r) { return a + r.implied_value_usd; }, 0);
   var stats = [
-    [rows.length, "protocols ranked"],
+    [rows.length, "pre-token protocols ranked"],
     [meta.watchlist_rows || 0, "watchlist covered"],
+    [meta.live_token_protocols || 0, "already trade — excluded, pricing peers only"],
     [money(totalImplied), "combined implied value"],
     [meta.snapshot_as_of || "—", "snapshot date"],
   ];
@@ -198,11 +272,12 @@
     var f = r.factors;
     var factorRows = [
       ["Category multiple (" + f.live_peers + " live peers)", f.category_multiple.toFixed(3) + "x"],
-      ["Growth (7d-led, damped)", f.growth.toFixed(3) + "x"],
-      ["Maturity window", f.maturity.toFixed(3) + "x"],
+      ["Growth (7-day TVL, damped)", f.growth.toFixed(3) + "x"],
+      ["Maturity (time running tokenless)", f.maturity.toFixed(3) + "x"],
       ["Chain breadth", f.breadth.toFixed(3) + "x"],
       ["Quality signals", f.quality.toFixed(3) + "x"],
       ["Size concentration", f.concentration.toFixed(3) + "x"],
+      ["Intermediation (fee capture vs gross TVL)", f.intermediation.toFixed(3) + "x"],
     ].map(function (x) {
       return "<tr><td>" + esc(x[0]) + '</td><td class="num">' + esc(x[1]) + "</td></tr>";
     }).join("");
@@ -269,7 +344,9 @@
 
   el("fineprint").textContent =
     "Snapshot: " + (meta.protocols_in_snapshot || "?") + " protocols as of " +
-    (meta.snapshot_as_of || "the sealed date") + ". " + (meta.disclaimer || "");
+    (meta.snapshot_as_of || "the sealed date") + " — " +
+    (meta.live_token_protocols || 0) + " already trade and are never ranked; " +
+    "they only price the board as live peers. " + (meta.disclaimer || "");
 
   // ---------- controls + deep links (also used for screenshots) ----------
   ["q", "category", "chain", "mintvl", "sort", "watchonly"].forEach(function (id) {
