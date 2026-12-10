@@ -108,9 +108,11 @@ img, d = canvas()
 total = sum(r["implied_value_usd"] for r in rows)
 header(d, "Which tokenless protocols would launch biggest?",
        "Priced from each category's live market-cap-per-TVL · ranked with a farm plan for each")
+bt = meta.get("peer_backtest", {})
 d.text((56, 146), f"{meta['rows']} pre-token ranked · {meta['watchlist_rows']} watchlist covered · "
        f"{meta['live_token_protocols']} already trade — excluded, pricing peers only · "
-       f"{money(total)} combined implied · snapshot {meta['snapshot_as_of']}",
+       f"{money(total)} combined implied · backtest rank corr. "
+       f"{bt.get('rankCorrelation', 0):.2f} · snapshot {meta['snapshot_as_of']}",
        font=font(15, True), fill=SKY)
 x = 56
 for i, r in enumerate(rows[:3]):
@@ -151,17 +153,19 @@ for line in wrap(d, r["thesis"], font(15), 680):
 y += 14
 f = r["factors"]
 items = [("Category multiple", f["category_multiple"]),
-         ("Growth (7-day TVL, damped)", f["growth"]),
+         ("Growth (7d excess vs category, damped)", f["growth"]),
          ("Maturity (time running tokenless)", f["maturity"]),
          ("Chain breadth", f["breadth"]),
          ("Quality signals", f["quality"]),
-         ("Size concentration", f["concentration"]),
+         ("Scale (fitted size elasticity " + str(meta.get("effective_elasticity", "")) + ")", f["scale"]),
          ("Intermediation (fee capture vs gross TVL)", f["intermediation"])]
 d.text((88, y), "VALUE BREAKDOWN", font=font(13, True), fill=FAINT); y += 32
 for label, v in items:
     d.text((88, y), label, font=font(15), fill=MUTED)
     d.text((688, y), f"{v:.3f}x", font=font(15, True), fill=INK)
-    y += 30
+    w = max(6, min(560, 280 + math.log10(max(v, 0.001)) * 308))
+    d.rounded_rectangle([88, y+21, 88+w, y+25], 2, fill=GREEN)
+    y += 32
 y += 10
 d.text((88, y), f"Farm score {r['farm_score']}/100 · Confidence {round(r['confidence']*100)}% · "
                 f"{f['live_peers']} live peers", font=font(15), fill=SKY)
@@ -194,7 +198,7 @@ img.save(f"{OUT}/2-detail.png")
 # 3 — filtered (watchlist by farm score)
 img, d = canvas()
 header(d, "Filtered view: watchlist by farm score",
-       "Search, category, chain, minimum TVL, watchlist-only and six sort orders")
+       "Search, category, chain, minimum TVL, watchlist-only and seven sort orders")
 chips(d, ["Watchlist only", "Sort: Farm score", "Category: All", "Chain: All", "Min TVL: Any"], 164)
 watch = sorted([r for r in rows if r["watchlist"]], key=lambda r: -r["farm_score"])
 table(d, watch, 232, 14)
