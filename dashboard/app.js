@@ -4,8 +4,8 @@
   "use strict";
   var data = window.ATLAS_DATA || { meta: {}, categories: [], rows: [] };
   var meta = data.meta || {};
-  // Rows arrive as compact arrays (see main.ts); decode to objects and
-  // write each thesis, farm plan and risk list from the row's figures.
+  // Rows arrive as compact arrays (see main.ts); decode, then write each
+  // thesis, farm plan and risk list from the row's own figures.
   var rows = (data.rows || []).map(function (a) {
     var r = {
       rank: a[0], slug: a[1], name: a[2], category: (data.cats || [])[a[3]] || "Other",
@@ -31,8 +31,7 @@
     if (tvl >= 2e7) return "$1,000-$5,000";
     return "$250-$1,000";
   }
-  // Gas budget for a 12-week program: mainnet actions cost dollars,
-  // L2 and Solana actions cost cents.
+  // 12-week gas budget: mainnet actions cost dollars, L2/Solana cents.
   function gas(chains) {
     var cs = chains.map(function (c) { return c.toLowerCase(); });
     if (cs.length && cs.every(function (c) { return c === "ethereum"; })) return "$150-$400";
@@ -52,29 +51,28 @@
       r.category + " anchor a " + r.factors.category_multiple.toFixed(2) +
       "x market-cap-to-TVL multiple; " + growth + inter + ".";
   }
-  // Category playbooks: the concrete core action, its cadence, and the edge
-  // that separates a user from a mercenary. Each plan below prices the
-  // program in capital, gas and hours, over a 12-week horizon.
+  // Category playbooks: core action, cadence, edge. Each plan prices the
+  // program in capital, gas and hours over a 12-week horizon.
   function playbook(category) {
     var c = category.toLowerCase();
     if (/curator|allocator|manager/.test(c)) return ["Deposit into its flagship vaults",
       "place capital in the largest vaults on two chains and hold through full reward epochs; a curator token captures fees, so vault balance and duration are the signal",
-      "check vault APY and allocation changes every two weeks; leaving and returning resets duration"];
+      "check vault APY/allocation every two weeks; leaving resets duration"];
     if (/prediction/.test(c)) return ["Trade markets, provide liquidity",
       "trade a spread of liquid markets in modest size and rest limit orders on both sides so maker volume accrues; stay open across one major event resolution",
-      "two or three 20-minute sessions a week; active-week streaks beat one large bet"];
+      "two or three 20-minute sessions a week; streaks beat one large bet"];
     if (/dex|exchange|amm/.test(c)) return ["Provide liquidity and trade",
       "seed two-sided liquidity in the deepest stable and blue-chip pairs, then route a weekly swap through the router so LP and trader activity both register",
-      "rebalance ranges weekly, claim fees monthly; concentrated ranges earn more per dollar but need active management"];
+      "rebalance ranges weekly, claim fees monthly; concentrated ranges need active management"];
     if (/lend|borrow|money market/.test(c)) return ["Supply, borrow, loop once",
       "supply blue-chip collateral, borrow a stablecoin under 50% LTV and re-supply it, so both sides of the market record activity",
       "check health factor twice a week; the borrow side carries points weight but liquidation risk caps the loop"];
     if (/deriv|perp|option|future/.test(c)) return ["Trade small, trade often, stay hedged",
       "open modest perpetual positions with tight stops, keep a delta-neutral leg where possible, and let maker orders rest so volume accrues without taker fees",
-      "several small sessions a week; volume tiers and maker share matter more than PnL"];
+      "several small sessions a week; volume tiers matter more than PnL"];
     if (/restak|staking|yield|farm|collateral/.test(c)) return ["Stake early and stay through epochs",
       "deposit into the flagship vault or restaking pool, delegate to an active operator if the design has one, and leave the position untouched across reward epochs",
-      "review operator performance monthly; churn between vaults resets loyalty clocks, duration is the multiplier"];
+      "review operator monthly; churn resets loyalty clocks, duration multiplies"];
     if (/rwa|real world|treasur/.test(c)) return ["Hold the yield-bearing asset",
       "buy and hold the tokenised treasury or credit product, complete any KYC tier offered, and keep the position through a full yield cycle, reinvesting distributions",
       "monthly check-ins only; RWA programs reward verified, sticky holders over mercenary deposits"];
@@ -83,7 +81,7 @@
       "keep the collateral ratio comfortably above liquidation through a full market swing"];
     if (/aggregat|router|intent/.test(c)) return ["Route everything through it",
       "make it the default route for swaps and deposits you were doing anyway, across at least two chains, using limit or intent orders where offered",
-      "weekly genuine flow beats a single staged burst; consistent routing is the whole signal"];
+      "weekly genuine flow beats one staged burst; consistency is the signal"];
     if (/insur|cover/.test(c)) return ["Buy cover and underwrite",
       "purchase a small cover policy on a position you hold and stake in the underwriting pool, so both sides of the market know your wallet",
       "renew cover before expiry; lapsed policies break streaks"];
@@ -132,6 +130,13 @@
         ": prioritise it over unranked peers and complete any official points, quest or testnet registration (about 10 minutes each) before adding size.");
     }
     return steps;
+  }
+  // Sensitivity band: thin peer evidence widens the range.
+  function bandRange(r) {
+    var w = 0.18 + (1 - r.confidence) * 0.55;
+    return money(r.implied_value_usd * (1 - w)) + "–" +
+      money(r.implied_value_usd * (1 + w)) + " range (±" +
+      Math.round(w * 100) + "%, widened when peer evidence is thin)";
   }
   function riskList(r) {
     var out = [];
@@ -250,7 +255,9 @@
       return '<tr data-slug="' + esc(r.slug) + '">' +
         '<td class="rank">' + r.rank + "</td>" +
         '<td class="proto"><b>' + esc(r.name) + "</b><span>" + esc(r.slug) + "</span>" +
-          (r.watchlist ? ' <span class="tag watch">watchlist</span>' : "") + "</td>" +
+          (r.watchlist ? ' <span class="tag watch">watchlist</span>' : "") +
+          (r.change_7d_pct != null && r.change_7d_pct > 8 ?
+            ' <span class="tag hot">surging +7d</span>' : "") + "</td>" +
         "<td>" + esc(r.category) + "</td>" +
         "<td>" + r.chains.slice(0, 3).map(function (c) {
             return '<span class="tag">' + esc(c) + "</span>";
@@ -287,7 +294,7 @@
       '<p class="thesis">' + esc(r.category) + " · " + esc(r.chains.join(", ") || "single chain") + "</p>" +
       '<div class="value">' + money(r.implied_value_usd) + "</div>" +
       '<p class="thesis">implied launch value · ' + r.implied_multiple.toFixed(2) +
-        "x its " + money(r.tvl_usd) + " TVL</p>" +
+        "x its " + money(r.tvl_usd) + " TVL · " + bandRange(r) + "</p>" +
       '<div class="kv">' +
         "<div><b>" + money(r.tvl_usd) + "</b><span>TVL</span></div>" +
         "<div><b>" + (r.change_7d_pct == null ? "n/a" : (r.change_7d_pct >= 0 ? "+" : "") + r.change_7d_pct.toFixed(1) + "%") + "</b><span>7d TVL</span></div>" +
