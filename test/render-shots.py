@@ -70,8 +70,9 @@ def chips(d, labels, y):
     return y + 38
 
 def table(d, items, y0, limit=10):
-    cols = [(56, "#"), (104, "Protocol"), (396, "Category"), (660, "TVL"),
-            (796, "7d"), (912, "Implied value"), (1156, "x TVL"), (1266, "Farm")]
+    cols = [(56, "#"), (100, "Protocol"), (340, "Category"), (560, "Chains"),
+            (700, "TVL"), (812, "7d"), (912, "Implied value"), (1156, "x TVL"),
+            (1246, "Farm"), (1316, "Conf.")]
     for x, label in cols:
         d.text((x, y0), label.upper(), font=font(12, True), fill=FAINT)
     d.line([56, y0+24, 1384, y0+24], fill=LINE, width=1)
@@ -79,20 +80,25 @@ def table(d, items, y0, limit=10):
     maxv = rows[0]["implied_value_usd"]
     for r in items[:limit]:
         d.text((56, y), str(r["rank"]), font=font(16, True), fill=AMBER)
-        d.text((104, y), r["name"][:30], font=font(16, True), fill=INK)
-        if r["watchlist"]:
-            d.text((104, y+21), "watchlist", font=font(12), fill=SKY)
-        for i, line in enumerate(wrap(d, r["category"], font(14), 248)[:2]):
-            d.text((396, y + i*19), line, font=font(14), fill=MUTED)
-        d.text((660, y), money(r["tvl_usd"]), font=font(15), fill=INK)
+        d.text((100, y), r["name"][:26], font=font(16, True), fill=INK)
+        tags = ("watchlist " if r["watchlist"] else "") + \
+            ("surging +7d" if (r["change_7d_pct"] or 0) > 8 else "")
+        d.text((100, y+21), tags.strip() or r["slug"][:26], font=font(12), fill=SKY)
+        for i, line in enumerate(wrap(d, r["category"], font(14), 208)[:2]):
+            d.text((340, y + i*19), line, font=font(14), fill=MUTED)
+        d.text((560, y), r["chains"][0][:14] +
+               (f" +{len(r['chains'])-1}" if len(r["chains"]) > 1 else ""),
+               font=font(13), fill=MUTED)
+        d.text((700, y), money(r["tvl_usd"]), font=font(15), fill=INK)
         ch = r["change_7d_pct"]
-        d.text((796, y), "n/a" if ch is None else f"{ch:+.1f}%",
+        d.text((812, y), "n/a" if ch is None else f"{ch:+.1f}%",
                font=font(15), fill=GREEN if (ch or 0) >= 0 else BAD)
         d.text((912, y), money(r["implied_value_usd"]), font=font(16, True), fill=INK)
         w = max(8, math.log10(max(r["implied_value_usd"], 1)) / math.log10(maxv) * 196)
         d.rounded_rectangle([912, y+25, 912+w, y+30], 2, fill=GREEN)
         d.text((1156, y), f"{r['implied_multiple']:.2f}x", font=font(15), fill=MUTED)
-        d.text((1266, y), str(r["farm_score"]), font=font(15), fill=MUTED)
+        d.text((1246, y), str(r["farm_score"]), font=font(15), fill=MUTED)
+        d.text((1316, y), f"{round(r['confidence']*100)}%", font=font(15), fill=MUTED)
         y += 50
         d.line([56, y-7, 1384, y-7], fill=(24, 38, 68), width=1)
     return y
@@ -100,9 +106,12 @@ def table(d, items, y0, limit=10):
 # 1 — board: hero stats, podium, controls, top rows
 img, d = canvas()
 total = sum(r["implied_value_usd"] for r in rows)
-header(d, "Which tokenless protocols launch biggest?",
-       f"{meta['rows']} pre-token ranked · {meta['watchlist_rows']} watchlist covered · "
-       f"{meta['live_token_protocols']} already trade, excluded · snapshot {meta['snapshot_as_of']}")
+header(d, "Which tokenless protocols would launch biggest?",
+       "Priced from each category's live market-cap-per-TVL · ranked with a farm plan for each")
+d.text((56, 146), f"{meta['rows']} pre-token ranked · {meta['watchlist_rows']} watchlist covered · "
+       f"{meta['live_token_protocols']} already trade — excluded, pricing peers only · "
+       f"{money(total)} combined implied · snapshot {meta['snapshot_as_of']}",
+       font=font(15, True), fill=SKY)
 x = 56
 for i, r in enumerate(rows[:3]):
     d.rounded_rectangle([x, 168, x+424, 322], 16, fill=PANEL,
@@ -112,10 +121,11 @@ for i, r in enumerate(rows[:3]):
     d.text((x+24, 212), r["name"][:26], font=font(26, True), fill=INK)
     d.text((x+24, 248), f"{r['category']} · {', '.join(r['chains'][:3])}", font=font(14), fill=MUTED)
     d.text((x+24, 272), money(r["implied_value_usd"]), font=font(32, True), fill=GREEN)
-    d.text((x+250, 284), f"on {money(r['tvl_usd'])} TVL", font=font(14), fill=FAINT)
+    d.text((x+210, 284), f"on {money(r['tvl_usd'])} TVL · {r['implied_multiple']:.2f}x · farm {r['farm_score']}",
+           font=font(13), fill=FAINT)
     x += 452
-chips(d, ["Search protocol", "All categories", "All chains", "Min TVL: any",
-          "Sort: implied value", "Watchlist only"], 344)
+chips(d, ["Search", "Category: All", "Chain: All", "Min TVL: Any",
+          "Sort: Implied value", "Watchlist only", "Reset"], 344)
 table(d, rows, 408, 11)
 img.save(f"{OUT}/1-board.png")
 
@@ -131,7 +141,9 @@ y = 266
 for line in wrap(d, f"{r['category']} · {', '.join(r['chains'])}", font(15), 680):
     d.text((88, y), line, font=font(15), fill=MUTED); y += 22
 d.text((88, y+6), money(r["implied_value_usd"]), font=font(46, True), fill=GREEN)
-d.text((88, y+64), f"implied launch value · {r['implied_multiple']:.2f}x its {money(r['tvl_usd'])} TVL",
+w = 0.18 + (1 - r["confidence"]) * 0.55
+d.text((88, y+64), f"implied launch value · {r['implied_multiple']:.2f}x its {money(r['tvl_usd'])} TVL · "
+       f"{money(r['implied_value_usd']*(1-w))}–{money(r['implied_value_usd']*(1+w))} range (±{round(w*100)}%)",
        font=font(15), fill=MUTED)
 y += 104
 for line in wrap(d, r["thesis"], font(15), 680):
@@ -183,7 +195,7 @@ img.save(f"{OUT}/2-detail.png")
 img, d = canvas()
 header(d, "Filtered view: watchlist by farm score",
        "Search, category, chain, minimum TVL, watchlist-only and six sort orders")
-chips(d, ["Watchlist only", "Sort: farm score", "All categories", "All chains"], 164)
+chips(d, ["Watchlist only", "Sort: Farm score", "Category: All", "Chain: All", "Min TVL: Any"], 164)
 watch = sorted([r for r in rows if r["watchlist"]], key=lambda r: -r["farm_score"])
 table(d, watch, 232, 14)
 img.save(f"{OUT}/3-filtered.png")
