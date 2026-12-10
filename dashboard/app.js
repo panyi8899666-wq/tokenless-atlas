@@ -9,12 +9,12 @@
   var rows = (data.rows || []).map(function (a) {
     var r = {
       rank: a[0], slug: a[1], name: a[2], category: (data.cats || [])[a[3]] || "Other",
-      chains: a[4] || [], tvl_usd: a[5], change_7d_pct: a[6], age_days: a[7],
+      chains: (a[4] || []).map(function (i) { return (data.chainNames || [])[i] || ""; }), tvl_usd: a[5], change_7d_pct: a[6], age_days: a[7],
       watchlist: !!a[8], implied_value_usd: a[9], implied_multiple: a[10],
       confidence: a[11], farm_score: a[12],
       factors: {
         category_multiple: a[13][0], growth: a[13][1], maturity: a[13][2],
-        breadth: a[13][3], quality: a[13][4], concentration: a[13][5],
+        breadth: a[13][3], quality: a[13][4], scale: a[13][5],
         live_peers: a[13][6], intermediation: a[13][7] == null ? 1 : a[13][7],
       },
     };
@@ -173,6 +173,8 @@
     [meta.watchlist_rows || 0, "watchlist covered"],
     [meta.live_token_protocols || 0, "already trade — excluded, pricing peers only"],
     [money(totalImplied), "combined implied value"],
+    [meta.peer_backtest ? meta.peer_backtest.rankCorrelation.toFixed(2) : "—",
+      "peer backtest rank correlation (" + (meta.peer_backtest ? meta.peer_backtest.peers : 0) + " live peers)"],
     [meta.snapshot_as_of || "—", "snapshot date"],
   ];
   el("hero-stats").innerHTML = stats.map(function (s) {
@@ -239,6 +241,7 @@
       growth: function (r) { return -(r.change_7d_pct == null ? -999 : r.change_7d_pct); },
       farm: function (r) { return -r.farm_score; },
       confidence: function (r) { return -r.confidence; },
+      density: function (r) { return -r.implied_multiple; },
       age: function (r) { return r.age_days == null ? 1e9 : r.age_days; },
     }[sort];
     return out.sort(function (a, b) { return key(a) - key(b) || a.rank - b.rank; });
@@ -279,14 +282,18 @@
     var f = r.factors;
     var factorRows = [
       ["Category multiple (" + f.live_peers + " live peers)", f.category_multiple.toFixed(3) + "x"],
-      ["Growth (7-day TVL, damped)", f.growth.toFixed(3) + "x"],
+      ["Growth (7d excess vs category, damped)", f.growth.toFixed(3) + "x"],
       ["Maturity (time running tokenless)", f.maturity.toFixed(3) + "x"],
       ["Chain breadth", f.breadth.toFixed(3) + "x"],
       ["Quality signals", f.quality.toFixed(3) + "x"],
-      ["Size concentration", f.concentration.toFixed(3) + "x"],
+      ["Scale (fitted size elasticity " + (meta.effective_elasticity || "") + ")", f.scale.toFixed(3) + "x"],
       ["Intermediation (fee capture vs gross TVL)", f.intermediation.toFixed(3) + "x"],
     ].map(function (x) {
-      return "<tr><td>" + esc(x[0]) + '</td><td class="num">' + esc(x[1]) + "</td></tr>";
+      var v = parseFloat(x[1]);
+      var w = Math.max(3, Math.min(100, 50 + Math.log10(Math.max(v, 0.001)) * 55));
+      return "<tr><td>" + esc(x[0]) +
+        '<div class="bar"><i style="width:' + w.toFixed(0) + '%"></i></div></td>' +
+        '<td class="num">' + esc(x[1]) + "</td></tr>";
     }).join("");
     el("drawer-body").innerHTML =
       '<p class="eyebrow">RANK #' + r.rank + (r.watchlist ? " · WATCHLIST" : "") + "</p>" +
@@ -347,7 +354,13 @@
   }).join("") +
     '<p class="fineprint">Global median multiple: ' +
     (meta.global_multiple ? meta.global_multiple.toFixed(3) + "x" : "n/a") +
-    ". Raw category medians are winsorised, then shrunk toward it by peer count.</p>";
+    " at $100M reference size. Fitted size elasticity " +
+    (meta.size_elasticity || "n/a") + " (applied " + (meta.effective_elasticity || "n/a") +
+    " after shrinkage): bigger TVL, thinner multiple. Peer backtest on " +
+    (meta.peer_backtest ? meta.peer_backtest.peers : 0) + " live tokens: rank correlation " +
+    (meta.peer_backtest ? meta.peer_backtest.rankCorrelation.toFixed(2) : "n/a") +
+    ", median error " + (meta.peer_backtest ? meta.peer_backtest.medianErrorX.toFixed(1) : "n/a") +
+    "x — hence the wide sensitivity bands.</p>";
 
   el("fineprint").textContent =
     "Snapshot: " + (meta.protocols_in_snapshot || "?") + " protocols as of " +

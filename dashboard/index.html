@@ -71,6 +71,7 @@
         <option value="growth">7d growth</option>
         <option value="farm">Farm score</option>
         <option value="confidence">Confidence</option>
+        <option value="density">Value density (x TVL)</option>
         <option value="age">Youngest</option>
       </select>
     </label>
@@ -99,7 +100,7 @@
   <div class="panel">
     <div class="panel-head">
       <h2>What the market pays per TVL dollar</h2>
-      <p>Category multiples from live-token peers, shrunk toward the global median</p>
+      <p>Category multiples at $100M reference size, shrunk toward the global median</p>
     </div>
     <div id="multiples"></div>
   </div>
@@ -110,14 +111,16 @@
     </div>
     <ol class="method">
       <li><strong>Two populations, kept apart.</strong> Protocols whose token already trades are never ranked — they only price the board as live peers. Every ranked row records no token and is not a wrapped, staked or bridged product of one that trades. The full watchlist is always carried.</li>
-      <li><strong>Category multiple.</strong> Live-token peers in the snapshot reveal market cap per TVL dollar per category. The median is winsorised, then shrunk toward the global median in proportion to peer count (fourteen peers earn half weight), so one mania-priced token cannot carry a category.</li>
+      <li><strong>Category multiple at reference size.</strong> Live-token peers reveal market cap per TVL dollar per category, normalised to a $100M reference TVL. The median is winsorised, then shrunk toward the global median by peer count (fourteen peers earn half weight), so one mania-priced token cannot carry a category.</li>
+      <li><strong>Scale, fitted.</strong> Across live peers, market cap grows slower than TVL — the log-log elasticity fitted on the snapshot is well under 1, shrunk halfway back before applying. A multi-billion TVL therefore prices at a far thinner multiple than a $50M one; parking the most capital no longer crowns the board.</li>
       <li><strong>Intermediation cut.</strong> Curators and allocators report other protocols' capital as TVL — the same dollars counted again underneath. Their token captures fees, not the gross stock, so intermediated TVL is cut to 0.30x (managers 0.45x) before pricing.</li>
-      <li><strong>Growth, damped.</strong> Seven-day TVL change is log-damped and capped, so a one-week pump cannot outrank a protocol ten times its size.</li>
+      <li><strong>Growth versus its category.</strong> The snapshot week was a broad drawdown, so 7-day change is scored as excess over the category median that week, log-damped and capped: holding TVL while peers bleed is strength, and a one-week pump still cannot outrank a protocol ten times its size.</li>
       <li><strong>Time running tokenless.</strong> Surviving years with no token proves demand a launch can monetise; weeks-old TVL is unproven. The premium peaks at one to three years and flattens after.</li>
-      <li><strong>Distribution, quality, size.</strong> More chains means more future holders; audits add a little; the $20M-$500M band is rewarded and mega-TVL compresses smoothly, as live peers show thinner multiples at scale.</li>
+      <li><strong>Distribution and quality.</strong> More chains means more future holders; audits add a little; a child product sharing its parent's spotlight is marked down.</li>
+      <li><strong>Backtested on live peers.</strong> Pricing the snapshot's already-trading protocols with the same multiple and scale curve orders them by market cap better than raw TVL alone (rank correlation shown above), with a median error of a few x — which is why every estimate carries a band, not a point.</li>
       <li><strong>Sensitivity, not false precision.</strong> Every detail view shows a plausible range around the point estimate, widened when few live peers anchor the category multiple — thin evidence reads as a wide band, never as a precise number.</li>
     </ol>
-    <p class="formula">implied = TVL x category multiple x growth x maturity x breadth x quality x concentration x intermediation</p>
+    <p class="formula">implied = TVL x category multiple (@$100M) x scale x growth (excess) x maturity x breadth x quality x intermediation</p>
     <p class="fineprint" id="fineprint"></p>
   </div>
 </section>
