@@ -442,7 +442,7 @@ function buildRow(
   rank: number,
   scored: ReturnType<typeof scoreProtocol>,
 ) {
-  const conf = confidence(p, scored.peers, scored.age);
+  const conf = confidence(p, scored.peers, scored.age, scored.dispersion);
   return {
     rank,
     slug: p.slug,
@@ -461,12 +461,12 @@ function buildRow(
       maturity: scored.factors.maturity,
       breadth: scored.factors.breadth,
       quality: scored.factors.quality,
-      concentration: scored.factors.concentration,
+      scale: scored.factors.scale,
       intermediation: scored.factors.intermediation,
       live_peers: scored.peers,
     },
     confidence: conf,
-    farm_score: farmScore(p, scored.age),
+    farm_score: farmScore(p, scored.age, scored.baseline),
     thesis: thesis(
       p,
       scored.peers,
@@ -546,8 +546,12 @@ function buildBoard(snap: Snapshot) {
       rows: rows.length,
       watchlist_rows: rows.filter((r) => r.watchlist).length,
       global_multiple: round(table.global, 4),
+      size_elasticity: table.beta,
+      effective_elasticity: table.effectiveBeta,
+      global_7d_median_pct: table.globalGrowth,
+      peer_backtest: table.backtest,
       model:
-        "implied = TVL x category multiple (live mcap/TVL median, winsorised, shrunk to global) x growth (7d, damped) x maturity x breadth x quality x concentration x intermediation (curators/allocators priced on fee capture, not gross TVL)",
+        "implied = TVL x category multiple (live mcap/TVL at $100M reference size, winsorised, shrunk to global) x scale (fitted size elasticity, shrunk halfway to 1) x growth (7d excess over category median, damped) x maturity x breadth x quality x intermediation (curators/allocators priced on fee capture, not gross TVL)",
       disclaimer:
         "Model estimates from a frozen snapshot, not predictions and not financial advice.",
     },
@@ -601,6 +605,8 @@ async function main(): Promise<void> {
   // and writes each farm plan from the row's own figures; board.json keeps
   // the full rows with steps for the gate.
   const catNames = [...new Set(board.rows.map((r) => r.category))].sort();
+  const chainNames = [...new Set(board.rows.flatMap((r) => r.chains))].sort();
+  const approx = (v: number) => Math.round(v / 1000) * 1000;
   const payload = {
     // Only the meta fields the page renders; board.json carries the rest.
     meta: {
@@ -609,17 +615,23 @@ async function main(): Promise<void> {
       live_token_protocols: board.meta.live_token_protocols,
       watchlist_rows: board.meta.watchlist_rows,
       global_multiple: board.meta.global_multiple,
+      size_elasticity: board.meta.size_elasticity,
+      effective_elasticity: board.meta.effective_elasticity,
+      global_7d_median_pct: board.meta.global_7d_median_pct,
+      peer_backtest: board.meta.peer_backtest,
       disclaimer: board.meta.disclaimer,
     },
     cats: catNames,
+    chainNames,
     categories: board.categories.slice(0, 14),
     rows: board.rows.map((r) => [
-      r.rank, r.slug, r.name, catNames.indexOf(r.category), r.chains,
-      r.tvl_usd, r.change_7d_pct, r.age_days, r.watchlist ? 1 : 0,
-      r.implied_value_usd, round(r.implied_multiple, 3), r.confidence, r.farm_score,
+      r.rank, r.slug, r.name, catNames.indexOf(r.category),
+      r.chains.map((c) => chainNames.indexOf(c)),
+      approx(r.tvl_usd), r.change_7d_pct, r.age_days, r.watchlist ? 1 : 0,
+      approx(r.implied_value_usd), round(r.implied_multiple, 3), r.confidence, r.farm_score,
       [
         r.factors.category_multiple, r.factors.growth, r.factors.maturity,
-        r.factors.breadth, r.factors.quality, r.factors.concentration,
+        r.factors.breadth, r.factors.quality, r.factors.scale,
         r.factors.live_peers, r.factors.intermediation,
       ].map((v, i) => (i === 6 ? v : round(v, 3))),
     ]),
