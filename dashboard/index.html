@@ -11,8 +11,8 @@
   <div class="hero-copy">
     <p class="eyebrow">TOKENLESS ATLAS</p>
     <h1>Which tokenless protocols<br>would launch biggest?</h1>
-    <p class="lede">Every protocol in the sealed snapshot with no token — and not a wrapped
-    or staked product of one that trades — priced from its category's live
+    <p class="lede">Every tokenless protocol in the sealed snapshot — never a wrapped or
+    staked product of one that trades — priced from its category's live
     market-cap-per-TVL, ranked with a farm plan for each.</p>
     <div class="hero-stats" id="hero-stats"></div>
   </div>
@@ -72,6 +72,7 @@
         <option value="farm">Farm score</option>
         <option value="confidence">Confidence</option>
         <option value="density">Value density (x TVL)</option>
+        <option value="roi">Farm ROI scenario ($10k)</option>
         <option value="age">Youngest</option>
       </select>
     </label>
@@ -110,14 +111,15 @@
       <p>Inspectable, deterministic, snapshot-only</p>
     </div>
     <ol class="method">
-      <li><strong>Two populations, kept apart.</strong> Protocols whose token already trades are never ranked — they only price the board as live peers. Every ranked row records no token and is not a wrapped, staked or bridged product of one that trades. The full watchlist is always carried.</li>
-      <li><strong>Category multiple at reference size.</strong> Live-token peers reveal market cap per TVL dollar per category, normalised to a $100M reference TVL. The median is winsorised, then shrunk toward the global median by peer count (fourteen peers earn half weight), so one mania-priced token cannot carry a category.</li>
-      <li><strong>Scale, fitted.</strong> Across live peers, market cap grows slower than TVL — the log-log elasticity fitted on the snapshot is well under 1, shrunk halfway back before applying. A multi-billion TVL therefore prices at a far thinner multiple than a $50M one; parking the most capital no longer crowns the board.</li>
-      <li><strong>Intermediation cut.</strong> Curators and allocators report other protocols' capital as TVL — the same dollars counted again underneath. Their token captures fees, not the gross stock, so intermediated TVL is cut to 0.30x (managers 0.45x) before pricing.</li>
-      <li><strong>Growth versus its category.</strong> The snapshot week was a broad drawdown, so 7-day change is scored as excess over the category median that week, log-damped and capped: holding TVL while peers bleed is strength, and a one-week pump still cannot outrank a protocol ten times its size.</li>
+      <li><strong>Two populations, kept apart.</strong> Traded-token protocols are never ranked — they only price the board as live peers. Ranked rows record no token and are no wrapped/staked/bridged product. Full watchlist always carried.</li>
+      <li><strong>Category multiple at reference size.</strong> Live peers reveal market cap per TVL dollar per category, normalised to $100M reference TVL; winsorised median shrunk to the global median by peer count (14 peers = half weight), so one mania token cannot carry a category.</li>
+      <li><strong>Scale, fitted.</strong> Market cap grows slower than TVL across live peers (fitted log-log elasticity well under 1, shrunk two-thirds back). Multi-billion TVL prices thinner than $50M TVL; parking capital alone no longer crowns the board.</li>
+      <li><strong>Intermediation cut.</strong> Curators/allocators report other protocols' capital as TVL, counted again underneath. Their token captures fees, so intermediated TVL is cut to 0.30x (managers 0.45x).</li>
+      <li><strong>Growth versus its category.</strong> Snapshot week was a broad drawdown, so 7-day change scores as excess over the category median, log-damped and capped: holding TVL while peers bleed is strength; a one-week pump cannot outrank 10x size.</li>
       <li><strong>Time running tokenless.</strong> Surviving years with no token proves demand a launch can monetise; weeks-old TVL is unproven. The premium peaks at one to three years and flattens after.</li>
       <li><strong>Distribution and quality.</strong> More chains means more future holders; audits add a little; a child product sharing its parent's spotlight is marked down.</li>
-      <li><strong>Backtested on live peers.</strong> Pricing the snapshot's already-trading protocols with the same multiple and scale curve orders them by market cap better than raw TVL alone (rank correlation shown above), with a median error of a few x — which is why every estimate carries a band, not a point.</li>
+      <li><strong>Backtested on live peers.</strong> Pricing already-trading protocols with the same curve orders them by market cap better than raw TVL alone (correlation above) — hence bands, not points.</li>
+      <li><strong>Farm ROI scenario.</strong> Biggest launch is not best farm: detail views price a $10,000 position if 4% of supply went to farmers pro-rata by TVL. Sort by it for density, not size.</li>
       <li><strong>Sensitivity, not false precision.</strong> Every detail view shows a plausible range around the point estimate, widened when few live peers anchor the category multiple — thin evidence reads as a wide band, never as a precise number.</li>
     </ol>
     <p class="formula">implied = TVL x category multiple (@$100M) x scale x growth (excess) x maturity x breadth x quality x intermediation</p>

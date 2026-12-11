@@ -56,31 +56,31 @@
   function playbook(category) {
     var c = category.toLowerCase();
     if (/curator|allocator|manager/.test(c)) return ["Deposit into its flagship vaults",
-      "place capital in the largest vaults on two chains and hold through full reward epochs; a curator token captures fees, so vault balance and duration are the signal",
+      "place capital in the largest vaults on two chains, hold through reward epochs; balance and duration are the signal",
       "check vault APY/allocation every two weeks; leaving resets duration"];
     if (/prediction/.test(c)) return ["Trade markets, provide liquidity",
-      "trade a spread of liquid markets in modest size and rest limit orders on both sides so maker volume accrues; stay open across one major event resolution",
+      "trade liquid markets in modest size, rest limit orders both sides; stay open across one major resolution",
       "two or three 20-minute sessions a week; streaks beat one large bet"];
     if (/dex|exchange|amm/.test(c)) return ["Provide liquidity and trade",
-      "seed two-sided liquidity in the deepest stable and blue-chip pairs, then route a weekly swap through the router so LP and trader activity both register",
+      "seed two-sided liquidity in deep stable/blue-chip pairs; route a weekly swap so LP and trader activity register",
       "rebalance ranges weekly, claim fees monthly; concentrated ranges need active management"];
     if (/lend|borrow|money market/.test(c)) return ["Supply, borrow, loop once",
-      "supply blue-chip collateral, borrow a stablecoin under 50% LTV and re-supply it, so both sides of the market record activity",
+      "supply blue-chip collateral, borrow stablecoin under 50% LTV, re-supply it: both sides record activity",
       "check health factor twice a week; the borrow side carries points weight but liquidation risk caps the loop"];
     if (/deriv|perp|option|future/.test(c)) return ["Trade small, trade often, stay hedged",
-      "open modest perpetual positions with tight stops, keep a delta-neutral leg where possible, and let maker orders rest so volume accrues without taker fees",
+      "modest perpetual positions, tight stops, delta-neutral leg where possible; rest maker orders",
       "several small sessions a week; volume tiers matter more than PnL"];
     if (/restak|staking|yield|farm|collateral/.test(c)) return ["Stake early and stay through epochs",
-      "deposit into the flagship vault or restaking pool, delegate to an active operator if the design has one, and leave the position untouched across reward epochs",
+      "deposit in flagship vault/restaking pool, delegate to an active operator, leave untouched across epochs",
       "review operator monthly; churn resets loyalty clocks, duration multiplies"];
     if (/rwa|real world|treasur/.test(c)) return ["Hold the yield-bearing asset",
-      "buy and hold the tokenised treasury or credit product, complete any KYC tier offered, and keep the position through a full yield cycle, reinvesting distributions",
+      "hold the tokenised treasury/credit product, complete any KYC tier, reinvest distributions through a yield cycle",
       "monthly check-ins only; RWA programs reward verified, sticky holders over mercenary deposits"];
     if (/cdp|stablecoin|mint|wrapper/.test(c)) return ["Mint and use the stablecoin",
-      "open a collateralised position, mint the protocol stablecoin, and deploy it in a partner pool rather than selling it straight back",
+      "open a collateralised position, mint the stablecoin, deploy it in a partner pool, do not sell it back",
       "keep the collateral ratio comfortably above liquidation through a full market swing"];
     if (/aggregat|router|intent/.test(c)) return ["Route everything through it",
-      "make it the default route for swaps and deposits you were doing anyway, across at least two chains, using limit or intent orders where offered",
+      "default route for swaps/deposits across two chains, using limit/intent orders where offered",
       "weekly genuine flow beats one staged burst; consistency is the signal"];
     if (/insur|cover/.test(c)) return ["Buy cover and underwrite",
       "purchase a small cover policy on a position you hold and stake in the underwriting pool, so both sides of the market know your wallet",
@@ -95,7 +95,7 @@
       "move a meaningful amount across in both directions on different weeks, varying route and asset so the history reads as usage, not a loop",
       "one round trip every two to three weeks, timed with genuine portfolio moves"];
     return ["Use the core product weekly",
-      "deposit into the flagship pool or vault, use the main action every week, and keep the position through at least one full reward epoch",
+      "deposit in flagship pool/vault, use the main action weekly, hold through a full reward epoch",
       "steady weekly activity with size held, not churned; breadth of features touched beats depth in one pool"];
   }
   function farmPlan(r) {
@@ -132,6 +132,8 @@
     return steps;
   }
   // Sensitivity band: thin peer evidence widens the range.
+  // Scenario: 4% of supply to farmers pro-rata by TVL; giants dilute retail.
+  function roi10k(r) { return r.implied_value_usd * 0.04 * 10000 / Math.max(r.tvl_usd, 1); }
   function bandRange(r) {
     var w = 0.18 + (1 - r.confidence) * 0.55;
     return money(r.implied_value_usd * (1 - w)) + "–" +
@@ -173,8 +175,9 @@
     [meta.watchlist_rows || 0, "watchlist covered"],
     [meta.live_token_protocols || 0, "already trade — excluded, pricing peers only"],
     [money(totalImplied), "combined implied value"],
-    [meta.peer_backtest ? meta.peer_backtest.rankCorrelation.toFixed(2) : "—",
-      "peer backtest rank correlation (" + (meta.peer_backtest ? meta.peer_backtest.peers : 0) + " live peers)"],
+    [meta.peer_backtest ? meta.peer_backtest.rankCorrelation.toFixed(2) + " vs " +
+        (meta.peer_backtest.tvlRankCorrelation || 0).toFixed(2) : "—",
+      "backtest rank corr. vs TVL-only (" + (meta.peer_backtest ? meta.peer_backtest.peers : 0) + " live peers)"],
     [meta.snapshot_as_of || "—", "snapshot date"],
   ];
   el("hero-stats").innerHTML = stats.map(function (s) {
@@ -242,6 +245,7 @@
       farm: function (r) { return -r.farm_score; },
       confidence: function (r) { return -r.confidence; },
       density: function (r) { return -r.implied_multiple; },
+      roi: function (r) { return -roi10k(r); },
       age: function (r) { return r.age_days == null ? 1e9 : r.age_days; },
     }[sort];
     return out.sort(function (a, b) { return key(a) - key(b) || a.rank - b.rank; });
@@ -302,6 +306,8 @@
       '<div class="value">' + money(r.implied_value_usd) + "</div>" +
       '<p class="thesis">implied launch value · ' + r.implied_multiple.toFixed(2) +
         "x its " + money(r.tvl_usd) + " TVL · " + bandRange(r) + "</p>" +
+      '<p class="thesis">Farm scenario: if 4% of supply went to farmers pro-rata by TVL, a $10,000 position grosses about <b>' +
+        money(roi10k(r)) + "</b> before gas and opportunity cost — compare the costed plan below.</p>" +
       '<div class="kv">' +
         "<div><b>" + money(r.tvl_usd) + "</b><span>TVL</span></div>" +
         "<div><b>" + (r.change_7d_pct == null ? "n/a" : (r.change_7d_pct >= 0 ? "+" : "") + r.change_7d_pct.toFixed(1) + "%") + "</b><span>7d TVL</span></div>" +
@@ -359,8 +365,8 @@
     " after shrinkage): bigger TVL, thinner multiple. Peer backtest on " +
     (meta.peer_backtest ? meta.peer_backtest.peers : 0) + " live tokens: rank correlation " +
     (meta.peer_backtest ? meta.peer_backtest.rankCorrelation.toFixed(2) : "n/a") +
-    ", median error " + (meta.peer_backtest ? meta.peer_backtest.medianErrorX.toFixed(1) : "n/a") +
-    "x — hence the wide sensitivity bands.</p>";
+    " vs " + (meta.peer_backtest ? (meta.peer_backtest.tvlRankCorrelation || 0).toFixed(2) : "n/a") +
+    " for raw TVL alone — the model orders live peers better than size does, and every estimate still carries a wide band.</p>";
 
   el("fineprint").textContent =
     "Snapshot: " + (meta.protocols_in_snapshot || "?") + " protocols as of " +
