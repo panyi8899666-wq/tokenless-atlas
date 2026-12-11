@@ -69,7 +69,7 @@ export type MultipleTable = {
     { multiple: number; live: number; raw: number; dispersion: number }
   >;
   // Size elasticity of market cap on TVL, fitted on the live peers
-  // (log-log OLS), and the value actually applied after shrinking halfway
+  // (log-log OLS), and the value actually applied after shrinking two-thirds
   // toward 1 (no size effect) so one snapshot cannot over-steer the board.
   beta: number;
   effectiveBeta: number;
@@ -84,6 +84,7 @@ export type MultipleTable = {
     medianErrorX: number;
     within2x: number;
     rankCorrelation: number;
+    tvlRankCorrelation: number;
   };
 };
 
@@ -104,8 +105,9 @@ export function buildMultiples(protocols: Protocol[]): MultipleTable {
   // Fit log(mcap) = a + beta * log(TVL) on the live peers. In this snapshot
   // beta is well under 1: the market pays a far thinner multiple on a
   // multi-billion TVL than on a $50M one, so a flat multiple would crown
-  // whichever protocol merely parks the most capital. Shrink beta halfway
-  // to 1 before applying it.
+  // whichever protocol merely parks the most capital. Shrink beta two-thirds
+  // back to 1 before applying it: the fit is one snapshot, and pricing
+  // giants at the raw elasticity halves the board's headline values.
   let beta = 1;
   if (peers.length >= 20) {
     const xs = peers.map((p) => Math.log(p.tvl));
@@ -116,7 +118,7 @@ export function buildMultiples(protocols: Protocol[]): MultipleTable {
     const den = xs.reduce((a, x) => a + (x - mx) ** 2, 0);
     if (den > 0) beta = clamp(num / den, 0.35, 0.85);
   }
-  const effectiveBeta = (beta + 1) / 2;
+  const effectiveBeta = beta + (1 - beta) * (2 / 3);
 
   // Normalise every peer ratio to the $100M reference size before taking
   // category medians, so a category of giants and a category of minnows
@@ -188,6 +190,11 @@ export function buildMultiples(protocols: Protocol[]): MultipleTable {
     order.forEach((idx, pos) => (r[idx] = pos));
     return r;
   };
+  const corr = (a: number[], b: number[]) => {
+    const ma2 = mean(a), mb = mean(b);
+    const d = Math.sqrt(a.reduce((x,y)=>x+(y-ma2)**2,0)*b.reduce((x,y)=>x+(y-mb)**2,0));
+    return d>0 ? a.reduce((x,y,i)=>x+(y-ma2)*(b[i]-mb),0)/d : 0;
+  };
   const rp = ranks(predicted);
   const ra = ranks(peers.map((p) => p.mcap as number));
   const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
@@ -206,6 +213,7 @@ export function buildMultiples(protocols: Protocol[]): MultipleTable {
       3,
     ),
     rankCorrelation: round(denom > 0 ? cov / denom : 0, 3),
+    tvlRankCorrelation: round(corr(ranks(peers.map((p) => p.tvl)), ra), 3),
   };
   return {
     global,
