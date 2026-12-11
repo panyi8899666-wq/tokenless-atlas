@@ -110,25 +110,28 @@ header(d, "Which tokenless protocols would launch biggest?",
        "Priced from each category's live market-cap-per-TVL · ranked with a farm plan for each")
 bt = meta.get("peer_backtest", {})
 d.text((56, 146), f"{meta['rows']} pre-token ranked · {meta['watchlist_rows']} watchlist covered · "
-       f"{meta['live_token_protocols']} already trade — excluded, pricing peers only · "
-       f"{money(total)} combined implied · backtest rank corr. "
-       f"{bt.get('rankCorrelation', 0):.2f} · snapshot {meta['snapshot_as_of']}",
+       f"{meta['live_token_protocols']} already trade (pricing peers only) · "
+       f"{money(total)} combined implied",
+       font=font(15, True), fill=SKY)
+d.text((56, 168), f"backtest rank corr. {bt.get('rankCorrelation', 0):.2f} vs "
+       f"{bt.get('tvlRankCorrelation', 0):.2f} TVL-only · snapshot {meta['snapshot_as_of']} · "
+       f"sorts incl. farm ROI scenario",
        font=font(15, True), fill=SKY)
 x = 56
 for i, r in enumerate(rows[:3]):
-    d.rounded_rectangle([x, 168, x+424, 322], 16, fill=PANEL,
+    d.rounded_rectangle([x, 192, x+424, 346], 16, fill=PANEL,
                         outline=(138, 100, 32) if i == 0 else LINE, width=2)
-    d.text((x+24, 186), ["#1 GOLD", "#2 SILVER", "#3 BRONZE"][i] +
+    d.text((x+24, 210), ["#1 GOLD", "#2 SILVER", "#3 BRONZE"][i] +
            (" · WATCHLIST" if r["watchlist"] else ""), font=font(13, True), fill=AMBER)
-    d.text((x+24, 212), r["name"][:26], font=font(26, True), fill=INK)
-    d.text((x+24, 248), f"{r['category']} · {', '.join(r['chains'][:3])}", font=font(14), fill=MUTED)
-    d.text((x+24, 272), money(r["implied_value_usd"]), font=font(32, True), fill=GREEN)
-    d.text((x+210, 284), f"on {money(r['tvl_usd'])} TVL · {r['implied_multiple']:.2f}x · farm {r['farm_score']}",
+    d.text((x+24, 236), r["name"][:26], font=font(26, True), fill=INK)
+    d.text((x+24, 272), f"{r['category']} · {', '.join(r['chains'][:3])}", font=font(14), fill=MUTED)
+    d.text((x+24, 296), money(r["implied_value_usd"]), font=font(32, True), fill=GREEN)
+    d.text((x+210, 308), f"on {money(r['tvl_usd'])} TVL · {r['implied_multiple']:.2f}x · farm {r['farm_score']}",
            font=font(13), fill=FAINT)
     x += 452
 chips(d, ["Search", "Category: All", "Chain: All", "Min TVL: Any",
-          "Sort: Implied value", "Watchlist only", "Reset"], 344)
-table(d, rows, 408, 11)
+          "Sort: Implied value", "Watchlist only", "Reset"], 362)
+table(d, rows, 422, 10)
 img.save(f"{OUT}/1-board.png")
 
 # 2 — detail: full thesis, factor breakdown, complete farm plan, risks
@@ -150,6 +153,9 @@ d.text((88, y+64), f"implied launch value · {r['implied_multiple']:.2f}x its {m
 y += 104
 for line in wrap(d, r["thesis"], font(15), 680):
     d.text((88, y), line, font=font(15), fill=MUTED); y += 22
+roi = r["implied_value_usd"] * 0.04 * 10000 / max(r["tvl_usd"], 1)
+for line in wrap(d, f"Farm scenario: 4% of supply to farmers pro-rata by TVL -> a $10,000 position grosses about {money(roi)} before gas and opportunity cost.", font(15, True), 680):
+    d.text((88, y), line, font=font(15, True), fill=SKY); y += 22
 y += 14
 f = r["factors"]
 items = [("Category multiple", f["category_multiple"]),
@@ -198,9 +204,24 @@ img.save(f"{OUT}/2-detail.png")
 # 3 — filtered (watchlist by farm score)
 img, d = canvas()
 header(d, "Filtered view: watchlist by farm score",
-       "Search, category, chain, minimum TVL, watchlist-only and seven sort orders")
+       "Search, category, chain, minimum TVL, watchlist-only and eight sort orders")
 chips(d, ["Watchlist only", "Sort: Farm score", "Category: All", "Chain: All", "Min TVL: Any"], 164)
 watch = sorted([r for r in rows if r["watchlist"]], key=lambda r: -r["farm_score"])
-table(d, watch, 232, 14)
+table(d, watch, 232, 8)
+y = 232 + 36 + 8 * 50 + 18
+d.rounded_rectangle([56, y, 1384, 956], 16, fill=PANEL, outline=LINE, width=1)
+d.text((88, y+22), "WHAT THE MARKET PAYS PER TVL DOLLAR — CATEGORY MULTIPLES @ $100M, SHRUNK TO GLOBAL", font=font(14, True), fill=AMBER)
+board_cats = {r["category"] for r in rows}
+cats = [c for c in data.get("categories", []) if c["category"] in board_cats][:6]
+mx = cats[0]["multiple"] if cats else 1
+yy = y + 56
+for c in cats:
+    d.text((88, yy), c["category"][:30], font=font(14), fill=MUTED)
+    d.rounded_rectangle([420, yy+3, 420 + max(8, c["multiple"]/mx*560), yy+15], 3, fill=GREEN)
+    d.text((1000, yy), f"{c['multiple']:.2f}x · {c['live_peers']} peers", font=font(14), fill=INK)
+    yy += 28
+bt2 = meta.get("peer_backtest", {})
+for line in wrap(d, f"Method: implied = TVL x category multiple x scale (fitted elasticity {meta.get('effective_elasticity')}) x growth-vs-category x maturity x breadth x quality x intermediation. Backtest on {bt2.get('peers')} live peers: rank corr. {bt2.get('rankCorrelation')} vs {bt2.get('tvlRankCorrelation')} for raw TVL. Traded tokens never ranked; full watchlist carried.", font(14), 1240):
+    d.text((88, yy+8), line, font=font(14), fill=MUTED); yy += 21
 img.save(f"{OUT}/3-filtered.png")
 print("wrote 3 screenshots to", OUT)
