@@ -551,7 +551,7 @@ function buildBoard(snap: Snapshot) {
       global_7d_median_pct: table.globalGrowth,
       peer_backtest: table.backtest,
       model:
-        "implied = TVL x category multiple (live mcap/TVL at $100M reference size, winsorised, shrunk to global) x scale (fitted size elasticity, shrunk halfway to 1) x growth (7d excess over category median, damped) x maturity x breadth x quality x intermediation (curators/allocators priced on fee capture, not gross TVL)",
+        "implied = TVL x category multiple (live mcap/TVL at $100M reference size, winsorised, shrunk to global) x scale (fitted size elasticity, shrunk two-thirds to 1) x growth (7d excess over category median, damped) x maturity x breadth x quality x intermediation (curators/allocators priced on fee capture, not gross TVL)",
       disclaimer:
         "Model estimates from a frozen snapshot, not predictions and not financial advice.",
     },
@@ -623,7 +623,7 @@ async function main(): Promise<void> {
     },
     cats: catNames,
     chainNames,
-    categories: board.categories.slice(0, 14),
+    categories: board.categories.filter((c) => catNames.includes(c.category)).slice(0, 14),
     rows: board.rows.map((r) => [
       r.rank, r.slug, r.name, catNames.indexOf(r.category),
       r.chains.map((c) => chainNames.indexOf(c)),
